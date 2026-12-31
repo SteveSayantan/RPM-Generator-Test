@@ -57,6 +57,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: studentapi-jar
+          path: dist
 
       - name: Create RPM Build Environment
         run: |
