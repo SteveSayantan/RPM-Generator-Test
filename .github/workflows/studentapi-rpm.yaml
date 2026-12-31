@@ -93,5 +93,5 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: studentapi-rpm
-          path: rpmbuild/RPMS
+          path: rpmbuild/RPMS/noarch
           if-no-files-found: error
