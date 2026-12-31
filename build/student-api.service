@@ -1,0 +1,16 @@
+[Unit]
+Description=Student API Service
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/lib/student-api/run.sh
+SuccessExitStatus=0 143
+Restart=on-failure
+RestartSec=5s
+User=nobody
+Group=nobody
+WorkingDirectory=/usr/lib/student-api
+
+[Install]
+WantedBy=multi-user.target

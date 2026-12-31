@@ -1,0 +1,96 @@
+name: studentapi-rpm
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version of the RPM package'
+        required: true
+        default: '0.0.1'
+jobs:
+  
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v6
+
+      - name: Set up Java
+        uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+        
+      - name: Compile StudentApiServer
+        run: |
+          javac -d bin/main src/studentapi/StudentApiServer.java
+          javac -cp bin/main -d bin/test test/studentapi/StudentApiServerTest.java
+      
+
+      - name: Run Tests
+        run: java -cp "bin/main:bin/test" studentapi.StudentApiServerTest  # For Unix/Linux/MacOS the classpath separator is ':' and for Windows it is ';'
+
+      - name: Generate JAR
+        run: jar cfe dist/studentapi.jar studentapi.StudentApiServer -C bin/main .
+
+      - name: Upload JAR
+        # GitHub Actions artifacts are scoped strictly to the individual workflow run that created them. They are not merged or overwritten across different runs of the same workflow, even if we use the exact same artifact name in different runs.
+        uses: actions/upload-artifact@v7
+        with:
+          name: studentapi-jar
+          path: dist
+          retention-days: 1
+          if-no-files-found: error
+
+  package:
+    runs-on: ubuntu-latest
+    needs: build
+    container: redhat/ubi9:9.8
+    # Passing the version input as environment variable instead of reading it directly from github.event.inputs.version in the run command prevents the risk of script injection attacks - as GitHub Actions evaluates ${{ ... }} expressions before passing the script to Bash. 
+    # Passing the input through an env block treats it safely as a literal string.
+    env:
+      STUDENTAPI_VERSION: ${{ github.event.inputs.version }}
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v6
+
+      - name: Download JAR
+        uses: actions/download-artifact@v4
+        with:
+          name: studentapi-jar
+
+      - name: Create RPM Build Environment
+        run: |
+          yum install -y rpm-build
+          mkdir -p rpmbuild/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
+
+      - name: Prepare Source Archive
+        run: |
+          studentapi_dirname="student-api-${STUDENTAPI_VERSION:-0.0.1}"
+          mkdir -p "$studentapi_dirname"
+          cp data/students.json "$studentapi_dirname"
+          cp dist/studentapi.jar "$studentapi_dirname"
+          find build -type f -exec cp {} "$studentapi_dirname" \;
+          tar czf "${studentapi_dirname}.tar.gz" "$studentapi_dirname"
+          mv "${studentapi_dirname}.tar.gz" rpmbuild/SOURCES/
+        
+      - name: Place SPEC File
+        run: |
+          cp installer/studentapi.spec rpmbuild/SPECS/
+
+      - name: Build RPM Package
+        # If $VERSION passed via --define is empty, _version is set to "" (empty string). Because _version is technically defined, the fallback defined in the spec file will not be used and the RPM build will fail with an empty Version error
+        # Hence, we ensure that _version is always defined by providing a default value of "0.0.1"
+        run: |
+          VERSION="${STUDENTAPI_VERSION:-0.0.1}"
+
+          rpmbuild -ba rpmbuild/SPECS/studentapi.spec \
+            --define "_topdir $GITHUB_WORKSPACE/rpmbuild" \
+            --define "_version $VERSION" \
+            --define "_release $GITHUB_RUN_NUMBER"
+      
+      - name: Upload RPM Package
+        uses: actions/upload-artifact@v7
+        with:
+          name: studentapi-rpm
+          path: rpmbuild/RPMS
+          if-no-files-found: error
