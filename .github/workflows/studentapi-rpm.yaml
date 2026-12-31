@@ -30,7 +30,7 @@ jobs:
         run: java -cp "bin/main:bin/test" studentapi.StudentApiServerTest  # For Unix/Linux/MacOS the classpath separator is ':' and for Windows it is ';'
 
       - name: Generate JAR
-        run: jar cfe dist/studentapi.jar studentapi.StudentApiServer -C bin/main .
+        run: jar cfe dist/student-api.jar studentapi.StudentApiServer -C bin/main .
 
       - name: Upload JAR
         # GitHub Actions artifacts are scoped strictly to the individual workflow run that created them. They are not merged or overwritten across different runs of the same workflow, even if we use the exact same artifact name in different runs.
@@ -69,7 +69,7 @@ jobs:
           studentapi_dirname="student-api-${STUDENTAPI_VERSION:-0.0.1}"
           mkdir -p "$studentapi_dirname"
           cp data/students.json "$studentapi_dirname"
-          cp dist/studentapi.jar "$studentapi_dirname"
+          cp dist/student-api.jar "$studentapi_dirname"
           find build -type f -exec cp {} "$studentapi_dirname" \;
           tar czf "${studentapi_dirname}.tar.gz" "$studentapi_dirname"
           mv "${studentapi_dirname}.tar.gz" rpmbuild/SOURCES/
