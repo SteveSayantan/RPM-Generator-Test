@@ -84,7 +84,7 @@ jobs:
         run: |
           VERSION="${STUDENTAPI_VERSION:-0.0.1}"
 
-          rpmbuild -ba rpmbuild/SPECS/studentapi.spec \
+          rpmbuild -ba rpmbuild/SPECS/student-api.spec \
             --define "_topdir $GITHUB_WORKSPACE/rpmbuild" \
             --define "_version $VERSION" \
             --define "_release $GITHUB_RUN_NUMBER"
