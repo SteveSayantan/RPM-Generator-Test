@@ -76,7 +76,7 @@ jobs:
         
       - name: Place SPEC File
         run: |
-          cp installer/studentapi.spec rpmbuild/SPECS/
+          cp installer/student-api.spec rpmbuild/SPECS/
 
       - name: Build RPM Package
         # If $VERSION passed via --define is empty, _version is set to "" (empty string). Because _version is technically defined, the fallback defined in the spec file will not be used and the RPM build will fail with an empty Version error
