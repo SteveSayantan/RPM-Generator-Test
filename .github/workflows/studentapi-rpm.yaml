@@ -36,7 +36,7 @@ jobs:
         # GitHub Actions artifacts are scoped strictly to the individual workflow run that created them. They are not merged or overwritten across different runs of the same workflow, even if we use the exact same artifact name in different runs.
         uses: actions/upload-artifact@v7
         with:
-          name: studentapi-jar
+          name: student-api-jar-${{ github.event.inputs.version }}
           path: dist
           retention-days: 1
           if-no-files-found: error
@@ -56,7 +56,7 @@ jobs:
       - name: Download JAR
         uses: actions/download-artifact@v4
         with:
-          name: studentapi-jar
+          name: student-api-jar-${{ github.event.inputs.version }}
           path: dist
 
       - name: Create RPM Build Environment
@@ -64,9 +64,17 @@ jobs:
           yum install -y rpm-build
           mkdir -p rpmbuild/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
 
+      - name: Validate Version Input
+        run: |
+          if ! grep -q -E "^[[:digit:]]+\.[[:digit:]]+\.[[:digit:]]$" <<< "$STUDENTAPI_VERSION"
+          then
+            echo "::error:: STUDENTAPI_VERSION is invalid. Please provide a valid version input in the format X.Y.Z (e.g., 1.0.0)."
+            exit 1
+          fi
+
       - name: Prepare Source Archive
         run: |
-          studentapi_dirname="student-api-${STUDENTAPI_VERSION:-0.0.1}"
+          studentapi_dirname="student-api-${STUDENTAPI_VERSION}"
           mkdir -p "$studentapi_dirname"
           cp data/students.json "$studentapi_dirname"
           cp dist/student-api.jar "$studentapi_dirname"
@@ -79,19 +87,17 @@ jobs:
           cp installer/student-api.spec rpmbuild/SPECS/
 
       - name: Build RPM Package
-        # If $VERSION passed via --define is empty, _version is set to "" (empty string). Because _version is technically defined, the fallback defined in the spec file will not be used and the RPM build will fail with an empty Version error
-        # Hence, we ensure that _version is always defined by providing a default value of "0.0.1"
+        # If the value passed via --define is empty, _version/_release is set to "" (empty string). Because _version/_release is technically defined, the fallback defined in the spec file will not be used and the RPM build will fail with an empty Version/Release error. The fallback defined in the spec file only works if _version/_release is not defined at all.
+        # Hence, we should ensure that _version is always defined
         run: |
-          VERSION="${STUDENTAPI_VERSION:-0.0.1}"
-
           rpmbuild -ba rpmbuild/SPECS/student-api.spec \
             --define "_topdir $GITHUB_WORKSPACE/rpmbuild" \
-            --define "_version $VERSION" \
+            --define "_version $STUDENTAPI_VERSION" \
             --define "_release $GITHUB_RUN_NUMBER"
       
       - name: Upload RPM Package
         uses: actions/upload-artifact@v7
         with:
-          name: studentapi-rpm
+          name: student-api-rpm-${{ github.event.inputs.version }}  # We're in the with block, so it is safe to use ${{ github.event.inputs.version }} directly
           path: rpmbuild/RPMS/noarch
           if-no-files-found: error
